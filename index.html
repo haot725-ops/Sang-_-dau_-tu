@@ -113,6 +113,7 @@ body #toast{border-radius:999px;box-shadow:0 12px 30px -10px rgba(28,25,22,.5)}
 body #pwa-install{left:12px!important;right:12px!important;bottom:calc(12px + env(safe-area-inset-bottom,0px))!important;border-radius:18px!important;padding:12px 14px!important;box-shadow:0 18px 40px -12px rgba(28,25,22,.55)!important}
 body footer{border-top-color:rgba(28,25,22,.07)}
 .rscroll::-webkit-scrollbar,.overflow-x-auto::-webkit-scrollbar{height:0;display:none}.rscroll,.overflow-x-auto{scrollbar-width:none}
+@media (max-width:1023px){body header.sticky{background:#f4f0e8;-webkit-backdrop-filter:none;backdrop-filter:none}#tabbar{background:#fbf8f3;-webkit-backdrop-filter:none;backdrop-filter:none}}
 
 /* ===== Kiểu app chứng khoán: thanh tab đáy, chuyển trang, thẻ thị trường, treemap ===== */
 #tabbar{position:fixed;left:0;right:0;bottom:0;z-index:40;background:rgba(251,248,243,.93);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);border-top:1px solid rgba(28,25,22,.08);padding:6px max(10px,env(safe-area-inset-left)) calc(6px + env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-right))}
@@ -570,8 +571,14 @@ async function loadStoredOne(t){
   if(loaded)rebuild();
   return loaded;
 }
+const RECENT_STOCKS_KEY="sang.recent-stocks.v1",RECENT_STOCK_LIMIT=12;let RECENT_STOCKS=[];
+function loadRecentStocks(){try{const a=JSON.parse(lsGet(RECENT_STOCKS_KEY,"[]"));if(Array.isArray(a))RECENT_STOCKS=[...new Set(a.filter(t=>typeof t==="string"&&/^[A-Z0-9]{2,10}$/.test(t)&&(SMAP.has(t)||UNIVERSE[t]||META[t])))].slice(0,RECENT_STOCK_LIMIT);}catch(e){RECENT_STOCKS=[];}}
+function rememberStock(t){if(!/^[A-Z0-9]{2,10}$/.test(t)||(!SMAP.has(t)&&!UNIVERSE[t]&&!META[t]))return;RECENT_STOCKS=[t,...RECENT_STOCKS.filter(x=>x!==t)].slice(0,RECENT_STOCK_LIMIT);lsSet(RECENT_STOCKS_KEY,JSON.stringify(RECENT_STOCKS));renderRecentStocks();}
+function clearRecentStocks(){RECENT_STOCKS=[];lsDel(RECENT_STOCKS_KEY);renderRecentStocks();}
+function recentStocksHtml(){if(!RECENT_STOCKS.length)return'<p class="text-xs text-muted">Các mã ông mở sẽ được lưu gần đây trên trình duyệt này.</p>';return'<div class="flex flex-wrap items-center gap-1.5"><span class="mr-1 text-xs text-muted">Mã đã xem:</span>'+RECENT_STOCKS.map(t=>'<button type="button" data-pick="'+esc(t)+'" class="rounded-full border border-line bg-paper px-2.5 py-1 text-xs font-semibold">'+esc(t)+'</button>').join('')+'<button type="button" data-act="clearRecent" class="ml-auto text-xs text-muted underline">Xóa lịch sử</button></div>';}
+function renderRecentStocks(){const el=$("recentStocks");if(el)el.innerHTML=recentStocksHtml();}
 async function selectStock(t,switchStep=true){
-  D.sel=t;if(switchStep)go(2);else renderAll();
+  t=String(t||"").trim().toUpperCase();if(!/^[A-Z0-9]{2,10}$/.test(t))return;rememberStock(t);D.sel=t;if(switchStep)go(2);else renderAll();
   await loadStoredOne(t);
   if(D.sel!==t){renderAll();return;}
   const s=SMAP.get(t),needFin=!s||!s.hasFin||!dataFresh(finStamp(t),FIN_CACHE_MAX_AGE),needPx=!s||!s.hasPx||!dataFresh(pxStamp(t),PX_CACHE_MAX_AGE);
@@ -1392,7 +1399,7 @@ async function loadHeatmap(force){
   if(!wk()||HM.busy||document.hidden||(D.step===0&&BOARD.busy))return;const ex=HM.ex,d=HM.d[ex];
   if(!force&&d&&Date.now()-HM.at<(marketOpen()?20000:600000))return;
   HM.busy=true;HM.err="";if(D.step===0&&force)paintHeat();
-  try{const j=await wkGet("/heatmap?ex="+ex+"&n=250",30000);if(j&&Array.isArray(j.rows)&&j.rows.length){HM.d[ex]=j;HM.at=Date.now();lsSet("sang.hm."+ex,JSON.stringify(j));profFill(j.rows.map(r=>r[0]));}else throw new Error("Worker trả dữ liệu rỗng");}
+  try{const j=await wkGet("/heatmap?ex="+ex+"&n=250",30000);if(j&&Array.isArray(j.rows)&&j.rows.length){HM.d[ex]=j;HM.at=Date.now();lsSet("sang.hm."+ex,JSON.stringify(j));if(D.step!==0)profFill(j.rows.map(r=>r[0]));}else throw new Error("Worker trả dữ liệu rỗng");}
   catch(e){const m=String(e&&e.message||e);HM.err=/không có đường dẫn/.test(m)?"Worker chưa có bản đồ toàn sàn, dán worker.js mới vào Cloudflare rồi Deploy. Tạm hiện nhóm mã app theo dõi.":"Chưa lấy được toàn sàn: "+m.slice(0,120);}
   finally{HM.busy=false;if(D.step===0)paintHeat();}
 }
@@ -1447,14 +1454,20 @@ function treemap(still,list){
 }
 const exTag=s=>s.exchange?'<span class="rounded bg-line px-1 text-[9px] font-medium text-muted">'+esc(s.exchange==="UPCOM"?"UPCoM":s.exchange)+'</span>':'';
 const chgChip=c=>'<span class="w-[3.7rem] shrink-0 rounded-md py-1 text-center font-mono text-xs font-semibold '+(c==null?'bg-line text-muted':c>.005?'bg-up-soft text-up':c<-.005?'bg-down-soft text-down':'bg-line text-muted')+'">'+(c==null?"—":signedPct(c,1))+'</span>';
-const BOARD={ex:"ALL",query:"",page:0,pageSize:30,busy:false,err:"",lastKey:"",lastAt:0,seq:0,activeKey:"",controller:null,progress:0,total:0};
+const BOARD={ex:"ALL",query:"",page:0,pageSize:30,busy:false,err:"",lastKey:"",lastAt:0,seq:0,activeKey:"",controller:null,progress:0,total:0,listCache:null,listCacheStocks:null,listCacheEx:"",listCacheQuery:"",renderTimer:0};
 let HOME_MARKET_STARTED=false;
-function boardList(){const q=fold(BOARD.query);return STOCKS.filter(s=>(BOARD.ex==="ALL"||s.exchange===BOARD.ex)&&(!q||fold(s.t+" "+s.name+" "+s.sector).includes(q))).sort((a,b)=>a.t.localeCompare(b.t));}
+function boardList(){const q=fold(BOARD.query);if(BOARD.listCacheStocks===STOCKS&&BOARD.listCacheEx===BOARD.ex&&BOARD.listCacheQuery===q&&BOARD.listCache)return BOARD.listCache;BOARD.listCacheStocks=STOCKS;BOARD.listCacheEx=BOARD.ex;BOARD.listCacheQuery=q;BOARD.listCache=STOCKS.filter(s=>(BOARD.ex==="ALL"||s.exchange===BOARD.ex)&&(!q||fold(s.t+" "+s.name+" "+s.sector).includes(q))).sort((a,b)=>a.t.localeCompare(b.t));return BOARD.listCache;}
+let BOARD_SCROLL_UNTIL=0,BOARD_IDLE_TIMER=0,BOARD_PENDING_RENDER=false,BOARD_PENDING_WIDGETS=false;
+function flushBoardIdleUpdates(){clearTimeout(BOARD_IDLE_TIMER);const wait=BOARD_SCROLL_UNTIL-Date.now();if(wait>0){BOARD_IDLE_TIMER=setTimeout(flushBoardIdleUpdates,wait+60);return;}if(D.step!==0)return;if(BOARD_PENDING_RENDER){BOARD_PENDING_RENDER=false;renderBoardBody();}if(BOARD_PENDING_WIDGETS){BOARD_PENDING_WIDGETS=false;refreshHomeQuoteWidgets();}}
+function renderBoardWhenIdle(){if(Date.now()<BOARD_SCROLL_UNTIL){BOARD_PENDING_RENDER=true;flushBoardIdleUpdates();}else renderBoardBody();}
+function refreshHomeWidgetsWhenIdle(){if(Date.now()<BOARD_SCROLL_UNTIL){BOARD_PENDING_WIDGETS=true;flushBoardIdleUpdates();}else refreshHomeQuoteWidgets();}
+window.addEventListener("scroll",()=>{BOARD_SCROLL_UNTIL=Date.now()+700;if(BOARD_PENDING_RENDER||BOARD_PENDING_WIDGETS)flushBoardIdleUpdates();},{passive:true});
 function boardHtml(){
   const labels=[["ALL","Toàn thị trường"],["HOSE","HOSE"],["HNX","HNX"],["UPCOM","UPCoM"]];
   return'<section id="boardCard" class="'+card+' overflow-hidden p-3 sm:p-4" aria-labelledby="boardTitle"><div class="flex flex-wrap items-end justify-between gap-2"><div><h1 id="boardTitle" class="text-xl font-bold">Bảng giá cổ phiếu</h1><p class="mt-1 text-xs text-muted">Tra cứu theo mã, tên doanh nghiệp và sàn.</p></div><span id="boardCount" class="text-xs text-muted"></span></div>'+
     '<label class="sr-only" for="boardSearch">Tìm mã chứng khoán</label><input id="boardSearch" type="search" autocomplete="off" placeholder="Tìm mã hoặc tên công ty" value="'+esc(BOARD.query)+'" class="mt-3 w-full border border-line px-3 py-2 text-sm"/>'+
     '<div class="rscroll mt-3 flex gap-1 overflow-x-auto" role="group" aria-label="Lọc theo sàn">'+labels.map(([k,l])=>'<button type="button" data-board-ex="'+k+'" aria-pressed="'+(BOARD.ex===k)+'" class="shrink-0 rounded-full border px-3 py-1.5 text-xs '+(BOARD.ex===k?'border-ink bg-ink text-paper':'border-line bg-paper text-muted')+'">'+l+'</button>').join('')+'</div>'+
+    '<div id="recentStocks" class="mt-3">'+recentStocksHtml()+'</div>'+
     '<div class="mt-3 flex items-center justify-between gap-2"><span id="boardStatus" class="min-w-0 text-xs text-muted"></span><button type="button" data-board-refresh class="'+BTN+' shrink-0 px-2.5 py-1.5 text-xs">'+(BOARD.busy?'Đang tải…':'Làm mới giá')+'</button></div>'+
     '<div class="mt-2 overflow-x-auto"><table class="w-full min-w-[430px] text-sm"><thead class="text-xs text-muted"><tr class="border-b border-line"><th scope="col" class="py-2 text-left font-medium">Mã / Doanh nghiệp</th><th scope="col" class="py-2 text-right font-medium">Giá</th><th scope="col" class="py-2 text-right font-medium">Thay đổi</th></tr></thead><tbody id="boardRows" class="divide-y divide-line/70"></tbody></table></div>'+
     '<div id="boardPages" class="mt-3 flex items-center justify-between gap-2"></div><p class="mt-3 text-[11px] leading-snug text-muted">Quote VPS mang tính tham khảo, cache Worker tối đa 15 giây; mã chưa có quote sẽ dùng giá lịch sử nếu app đã có. Không có dữ liệu không đồng nghĩa mã không giao dịch.</p></section>';
@@ -1478,14 +1491,14 @@ function deferHomeMarketData(){
   setTimeout(()=>{if(D.step!==0||document.hidden||BOARD.busy){HOME_MARKET_STARTED=false;return;}loadVnIndex(false);refreshHeat(true);loadHeatmap(false);loadMovers(false);},250);
 }
 async function loadBoardQuotes(force){
-  if(D.step!==0||!wk()||!STOCKS.length)return;
+  if(D.step!==0||!wk()||!STOCKS.length||(!force&&Date.now()<BOARD_SCROLL_UNTIL))return;
   const rows=boardList().slice(BOARD.page*BOARD.pageSize,(BOARD.page+1)*BOARD.pageSize),key=rows.map(s=>s.t).join(",");
   if(BOARD.busy&&BOARD.activeKey===key&&!force)return;
   if(BOARD.busy){if(BOARD.controller)BOARD.controller.abort();BOARD.seq++;BOARD.busy=false;BOARD.controller=null;BOARD.activeKey="";}
   if(!key){renderBoardBody();return;}
   const now=Date.now(),targets=rows.filter(s=>force||!LIVE[s.t]||!Number.isFinite(Date.parse(LIVE[s.t].at))||now-Date.parse(LIVE[s.t].at)>=15000).map(s=>s.t);
   if(!targets.length){BOARD.err="";renderBoardBody();deferHomeMarketData();return;}
-  const controller=new AbortController(),token=++BOARD.seq;BOARD.controller=controller;BOARD.activeKey=key;BOARD.busy=true;BOARD.err="";BOARD.progress=0;BOARD.total=targets.length;renderBoardBody();
+  const controller=new AbortController(),token=++BOARD.seq;BOARD.controller=controller;BOARD.activeKey=key;BOARD.busy=true;BOARD.err="";BOARD.progress=0;BOARD.total=targets.length;renderBoardWhenIdle();
   const batches=[];for(let i=0;i<targets.length;i+=5)batches.push(targets.slice(i,i+5));
   let next=0,failed=0;
   try{
@@ -1495,12 +1508,12 @@ async function loadBoardQuotes(force){
           const j=await wkGet("/quote?symbols="+batch.join(","),15000,controller.signal);if(token!==BOARD.seq)return;
           const at=j.at||new Date().toISOString();(j.quotes||[]).forEach(q=>{if(q&&UNIVERSE[q.t]&&Number.isFinite(q.price)&&q.price>0){LIVE[q.t]={price:q.price,ref:q.ref,changePct:q.changePct,at};const s=SMAP.get(q.t);if(s){s.price=q.price;if(q.changePct!=null)s.changePct=q.changePct;s.live=true;s.liveAt=at;}}});
         }catch(e){if(token!==BOARD.seq)return;failed+=batch.length;}
-        BOARD.progress+=batch.length;saveLiveCache();renderBoardBody();
+        BOARD.progress+=batch.length;renderBoardWhenIdle();
       }
     }));
     if(token!==BOARD.seq)return;BOARD.lastKey=key;BOARD.lastAt=Date.now();BOARD.err=failed?"Quote chưa tải được cho "+failed+"/"+targets.length+" mã; vẫn giữ giá đã lưu nếu có.":"";
   }finally{
-    if(token===BOARD.seq){BOARD.busy=false;BOARD.controller=null;BOARD.activeKey="";renderBoardBody();if(D.step===0)refreshHomeQuoteWidgets();
+    if(token===BOARD.seq){saveLiveCache();BOARD.busy=false;BOARD.controller=null;BOARD.activeKey="";renderBoardWhenIdle();if(D.step===0)refreshHomeWidgetsWhenIdle();
       if(D.step===0){const current=boardList().slice(BOARD.page*BOARD.pageSize,(BOARD.page+1)*BOARD.pageSize).map(s=>s.t).join(",");if(current!==key)loadBoardQuotes(false);else deferHomeMarketData();}}
   }
 }
@@ -2265,12 +2278,13 @@ document.addEventListener("click",e=>{
     else if(a==="liveNow"){toast("Đang lấy giá...");refreshLive(true).then(ok=>toast(ok?"Đã cập nhật giá":"Worker không trả giá, kiểm tra địa chỉ"));}
     else if(a==="addGo"){const L=$("addT").value.split(/[\s,;]+/).filter(Boolean);closeSheet();addMany(L);}
     else if(a==="addVN30"){closeSheet();addMany(VN30);}
+    else if(a==="clearRecent"){clearRecentStocks();toast("Đã xóa lịch sử mã đã xem trên trình duyệt này");}
     else if(a==="wipe"){lsDel("sang.user");USER={};FINS={};RAW={};PX={};closeSheet();loadFiles().then(()=>{loadUser();rebuild();renderAll();toast("Đã xóa dữ liệu thêm tay");});}
     return;}
 });
 document.addEventListener("keydown",e=>{
   if(e.key==="Escape"&&!$("sheet").classList.contains("hidden"))closeSheet();
-  if((e.key==="Enter"||e.key===" ")&&e.target.matches&&e.target.matches("tr[data-pick]")){e.preventDefault();D.sel=e.target.dataset.pick;go(2);}
+  if((e.key==="Enter"||e.key===" ")&&e.target.matches&&e.target.matches("tr[data-pick]")){e.preventDefault();selectStock(e.target.dataset.pick);}
 });
 document.addEventListener("input",e=>{
   const t=e.target;
@@ -2319,12 +2333,12 @@ let rz;window.addEventListener("resize",()=>{clearTimeout(rz);rz=setTimeout(()=>
 (async function boot(){
   loadDesk();loadUser();loadLiveCache();
   rebuild();renderAll();
-  await loadFiles();rebuild();
+  await loadFiles();rebuild();loadRecentStocks();
   if(D.sel&&!SMAP.has(D.sel))D.sel=null;D.step=0;
   renderAll();hideSplash();playEnter($("view"));hmLoadCache();paintHeat();if(D.step>1&&D.sel)await selectStock(D.sel,false);
   setInterval(()=>{if(!document.hidden){if(D.step===0)loadBoardQuotes(false);else refreshLive();}},20000);
   setInterval(()=>{refreshHeat();if(D.step===0)loadHeatmap();},5000);
-  setInterval(()=>{profFill();},5000);
+  setInterval(()=>{if(D.step!==0&&!document.hidden)profFill();},30000);
   document.addEventListener("visibilitychange",()=>{if(!document.hidden){if(D.step===0){loadBoardQuotes(true);loadVnIndex(true);}else{refreshHeat(true);loadHeatmap();}}});
   if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{});
 })();
