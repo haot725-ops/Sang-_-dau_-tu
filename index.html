@@ -639,17 +639,17 @@ const LIVE_CACHE_KEY="sang.live.v1";
 function quoteIsToday(q,today=vnNow().toISOString().slice(0,10)){const ts=Date.parse(q&&q.at||"");return Number.isFinite(ts)&&new Date(ts+7*36e5).toISOString().slice(0,10)===today;}
 function loadLiveCache(){try{const d=JSON.parse(lsGet(LIVE_CACHE_KEY,"{}"));if(!d||typeof d!=="object")return;
   if(Number.isInteger(d.cursor)&&d.cursor>=0)LIVE_CURSOR=d.cursor;
-  const q=d.quotes;if(q&&typeof q==="object")for(const [t,x] of Object.entries(q)){if(/^[A-Z0-9]{2,10}$/.test(t)&&x&&Number.isFinite(x.price)&&x.price>0&&Number.isFinite(x.changePct)&&typeof x.at==="string"&&Number.isFinite(Date.parse(x.at)))LIVE[t]={price:x.price,ref:Number.isFinite(x.ref)?x.ref:null,changePct:x.changePct,at:x.at};}
+  const q=d.quotes;if(q&&typeof q==="object")for(const [t,x] of Object.entries(q)){if(/^[A-Z0-9]{2,10}$/.test(t)&&x&&Number.isFinite(x.price)&&x.price>0&&Number.isFinite(x.changePct)&&typeof x.at==="string"&&Number.isFinite(Date.parse(x.at)))LIVE[t]={price:x.price,ref:Number.isFinite(x.ref)?x.ref:null,change:Number.isFinite(x.change)?x.change:null,changePct:x.changePct,vol:Number.isFinite(x.vol)?x.vol:null,at:x.at};}
  }catch(e){}}
 function saveLiveCache(){try{const quotes={};for(const [t,q] of Object.entries(LIVE))if(UNIVERSE[t]&&Number.isFinite(q.price)&&Number.isFinite(q.changePct)&&q.at)quotes[t]=q;lsSet(LIVE_CACHE_KEY,JSON.stringify({version:1,cursor:LIVE_CURSOR,savedAt:new Date().toISOString(),quotes}));}catch(e){}}
 let LIVE_CURSOR=0,LIVE_BUSY=false,LIVE_SCAN_DONE=false,HEAT_BUSY=false,HEAT_AT=0;
 async function refreshHeat(force){
   if(!wk()||HEAT_BUSY||document.hidden||(D.step===0&&BOARD.busy))return false;
-  if(!force&&Date.now()-HEAT_AT<(marketOpen()?12000:600000))return false;
+  if(!force&&Date.now()-HEAT_AT<(marketOpen()?30000:600000))return false;
   const L=heatSet().map(s=>s.t);if(!L.length)return false;
   HEAT_BUSY=true;
   try{const j=await wkGet("/quote?symbols="+L.join(","),15000);let n=0;
-    (j.quotes||[]).forEach(q=>{if(q&&q.t&&q.price>0){LIVE[q.t]={price:q.price,ref:q.ref,changePct:q.changePct,at:j.at||new Date().toISOString()};const s=SMAP.get(q.t);if(s){s.price=q.price;if(q.changePct!=null)s.changePct=q.changePct;s.live=true;s.liveAt=LIVE[q.t].at;}n++;}});
+    (j.quotes||[]).forEach(q=>{if(q&&q.t&&q.price>0){LIVE[q.t]={price:q.price,ref:q.ref,change:Number.isFinite(q.change)?q.change:null,changePct:q.changePct,vol:Number.isFinite(q.vol)?q.vol:null,at:j.at||new Date().toISOString()};const s=SMAP.get(q.t);if(s){s.price=q.price;if(q.changePct!=null)s.changePct=q.changePct;s.live=true;s.liveAt=LIVE[q.t].at;}n++;}});
     HEAT_AT=Date.now();if(n){saveLiveCache();if(D.step===0)paintHeat();}return !!n;}
   catch(e){return false;}finally{HEAT_BUSY=false;}
 }
@@ -664,7 +664,7 @@ async function refreshLive(force){
   if(!L.length)return false;
   LIVE_BUSY=true;
   try{const j=await wkGet("/quote?symbols="+L.join(","),15000);
-    (j.quotes||[]).forEach(q=>{if(q&&q.t&&q.price>0)LIVE[q.t]={price:q.price,ref:q.ref,changePct:q.changePct,at:j.at||new Date().toISOString()};});
+    (j.quotes||[]).forEach(q=>{if(q&&q.t&&q.price>0)LIVE[q.t]={price:q.price,ref:q.ref,change:Number.isFinite(q.change)?q.change:null,changePct:q.changePct,vol:Number.isFinite(q.vol)?q.vol:null,at:j.at||new Date().toISOString()};});
     const next=start+count;LIVE_CURSOR=next>=symbols.length?0:next;if(LIVE_CURSOR===0)LIVE_SCAN_DONE=true;saveLiveCache();
     rebuild();renderAll();return true;}catch(e){return false;}finally{LIVE_BUSY=false;}
 }
@@ -1464,13 +1464,13 @@ function refreshHomeWidgetsWhenIdle(){if(Date.now()<BOARD_SCROLL_UNTIL){BOARD_PE
 window.addEventListener("scroll",()=>{BOARD_SCROLL_UNTIL=Date.now()+700;if(BOARD_PENDING_RENDER||BOARD_PENDING_WIDGETS)flushBoardIdleUpdates();},{passive:true});
 function boardHtml(){
   const labels=[["ALL","Toàn thị trường"],["HOSE","HOSE"],["HNX","HNX"],["UPCOM","UPCoM"]];
-  return'<section id="boardCard" class="'+card+' overflow-hidden p-3 sm:p-4" aria-labelledby="boardTitle"><div class="flex flex-wrap items-end justify-between gap-2"><div><h1 id="boardTitle" class="text-xl font-bold">Bảng giá cổ phiếu</h1><p class="mt-1 text-xs text-muted">Tra cứu theo mã, tên doanh nghiệp và sàn.</p></div><span id="boardCount" class="text-xs text-muted"></span></div>'+
+  return'<section id="boardCard" class="'+card+' overflow-hidden p-3 sm:p-4" aria-labelledby="boardTitle"><div class="flex flex-wrap items-end justify-between gap-2"><div><h1 id="boardTitle" class="text-xl font-bold">Bảng điện cổ phiếu</h1><p class="mt-1 text-xs text-muted">Giá khớp, tham chiếu, chênh lệch và khối lượng theo quote VPS.</p></div><span id="boardCount" class="text-xs text-muted"></span></div>'+
     '<label class="sr-only" for="boardSearch">Tìm mã chứng khoán</label><input id="boardSearch" type="search" autocomplete="off" placeholder="Tìm mã hoặc tên công ty" value="'+esc(BOARD.query)+'" class="mt-3 w-full border border-line px-3 py-2 text-sm"/>'+
     '<div class="rscroll mt-3 flex gap-1 overflow-x-auto" role="group" aria-label="Lọc theo sàn">'+labels.map(([k,l])=>'<button type="button" data-board-ex="'+k+'" aria-pressed="'+(BOARD.ex===k)+'" class="shrink-0 rounded-full border px-3 py-1.5 text-xs '+(BOARD.ex===k?'border-ink bg-ink text-paper':'border-line bg-paper text-muted')+'">'+l+'</button>').join('')+'</div>'+
     '<div id="recentStocks" class="mt-3">'+recentStocksHtml()+'</div>'+
     '<div class="mt-3 flex items-center justify-between gap-2"><span id="boardStatus" class="min-w-0 text-xs text-muted"></span><button type="button" data-board-refresh class="'+BTN+' shrink-0 px-2.5 py-1.5 text-xs">'+(BOARD.busy?'Đang tải…':'Làm mới giá')+'</button></div>'+
-    '<div class="mt-2 overflow-x-auto"><table class="w-full min-w-[430px] text-sm"><thead class="text-xs text-muted"><tr class="border-b border-line"><th scope="col" class="py-2 text-left font-medium">Mã / Doanh nghiệp</th><th scope="col" class="py-2 text-right font-medium">Giá</th><th scope="col" class="py-2 text-right font-medium">Thay đổi</th></tr></thead><tbody id="boardRows" class="divide-y divide-line/70"></tbody></table></div>'+
-    '<div id="boardPages" class="mt-3 flex items-center justify-between gap-2"></div><p class="mt-3 text-[11px] leading-snug text-muted">Quote VPS mang tính tham khảo, cache Worker tối đa 15 giây; mã chưa có quote sẽ dùng giá lịch sử nếu app đã có. Không có dữ liệu không đồng nghĩa mã không giao dịch.</p></section>';
+    '<div class="mt-2 overflow-x-auto"><table class="w-full min-w-[430px] text-sm"><thead class="text-xs text-muted"><tr class="border-b border-line"><th scope="col" class="py-2 text-left font-medium">Mã / Doanh nghiệp</th><th scope="col" class="py-2 text-right font-medium">Giá khớp</th><th scope="col" class="hidden py-2 text-right font-medium sm:table-cell">Tham chiếu</th><th scope="col" class="hidden py-2 text-right font-medium sm:table-cell">± Giá</th><th scope="col" class="py-2 text-right font-medium">%</th><th scope="col" class="hidden py-2 text-right font-medium sm:table-cell">Khối lượng</th></tr></thead><tbody id="boardRows" class="divide-y divide-line/70"></tbody></table></div>'+
+    '<div id="boardPages" class="mt-3 flex items-center justify-between gap-2"></div><p class="mt-3 text-[11px] leading-snug text-muted">Quote VPS qua Worker có cache tối đa 15 giây; app hỏi lại khoảng 20 giây trong khung giờ giao dịch thường lệ và 60 giây ngoài giờ. Lịch không nhận diện ngày nghỉ lễ; feed có thể trễ và không có sổ lệnh mua/bán chờ khớp.</p></section>';
 }
 function renderBoard(){
   const old=$("boardCard");if(!old)return;const wrap=document.createElement("div");wrap.innerHTML=boardHtml();
@@ -1480,15 +1480,16 @@ function renderBoardBody(){
   const body=$("boardRows");if(!body)return;const all=boardList(),pages=Math.max(1,Math.ceil(all.length/BOARD.pageSize));BOARD.page=Math.min(BOARD.page,pages-1);
   const start=BOARD.page*BOARD.pageSize,rows=all.slice(start,start+BOARD.pageSize),count=$("boardCount"),status=$("boardStatus"),pagesEl=$("boardPages");
   if(count){const priced=all.filter(s=>s.price>0).length,live=all.filter(s=>LIVE[s.t]&&quoteIsToday(LIVE[s.t])).length;count.textContent=all.length.toLocaleString("vi-VN")+" mã · "+priced.toLocaleString("vi-VN")+" có giá · "+live.toLocaleString("vi-VN")+" quote hôm nay";}
-  if(status)status.textContent=BOARD.busy?"Đang tải "+BOARD.progress+"/"+BOARD.total+" mã theo lô 5…":(BOARD.err?BOARD.err:"Trang "+(BOARD.page+1)+"/"+pages+(BOARD.lastAt?" · cập nhật "+new Date(BOARD.lastAt).toLocaleTimeString("vi-VN",{hour:"2-digit",minute:"2-digit",timeZone:"Asia/Ho_Chi_Minh"}):""));
+  if(status){const session=marketOpen()?"TRONG KHUNG GIỜ THƯỜNG LỆ · hỏi lại ~20 giây":"NGOÀI KHUNG GIỜ THƯỜNG LỆ · hỏi lại ~60 giây",updated=BOARD.lastAt?" · lượt quote "+new Date(BOARD.lastAt).toLocaleTimeString("vi-VN",{hour:"2-digit",minute:"2-digit",second:"2-digit",timeZone:"Asia/Ho_Chi_Minh"}):"";status.textContent=(BOARD.busy?"Đang tải "+BOARD.progress+"/"+BOARD.total+" mã · ":"")+session+updated+(BOARD.err?" · "+BOARD.err:"");}
   const refresh=document.querySelector("[data-board-refresh]");if(refresh){refresh.textContent=BOARD.busy?"Đang tải…":"Làm mới giá";refresh.setAttribute("aria-busy",BOARD.busy?"true":"false");}
-  body.innerHTML=rows.length?rows.map(s=>{const q=LIVE[s.t],fresh=q&&quoteIsToday(q),src=fresh?"Quote VPS hôm nay":q?"Quote đã lưu":s.asof?"Lịch sử · "+dmy(s.asof):"Chưa có giá";
-    return'<tr tabindex="0" role="button" data-pick="'+esc(s.t)+'" class="cursor-pointer hover:bg-paper/70"><td class="py-2.5 pr-3"><span class="flex items-center gap-1.5"><b class="font-mono text-sm">'+esc(s.t)+'</b>'+exTag(s)+'</span><span class="mt-0.5 block max-w-[17rem] truncate text-[11px] text-muted">'+esc(s.name||"")+'</span></td><td class="py-2.5 text-right font-mono font-semibold">'+vnd(s.price)+'<span class="mt-0.5 block text-[10px] font-sans font-normal text-muted">'+src+'</span></td><td class="py-2.5 text-right">'+chgChip(s.changePct)+'</td></tr>';}).join(''):'<tr><td colspan="3" class="py-8 text-center text-sm text-muted">Không tìm thấy mã phù hợp.</td></tr>';
+  body.innerHTML=rows.length?rows.map(s=>{const q=LIVE[s.t],fresh=q&&quoteIsToday(q),price=fresh?q.price:s.price,pct=fresh?q.changePct:s.changePct,ref=fresh?q.ref:null,delta=fresh?(Number.isFinite(q.change)?q.change:(ref!=null?price-ref:null)):null,vol=fresh&&Number.isFinite(q.vol)?q.vol:null,stamp=fresh?new Date(q.at).toLocaleTimeString("vi-VN",{hour:"2-digit",minute:"2-digit",second:"2-digit",timeZone:"Asia/Ho_Chi_Minh"}):"",src=fresh?"VPS · "+stamp:q?"Quote lưu":s.asof?"Lịch sử · "+dmy(s.asof):"Chưa có quote";
+    const deltaText=delta==null?"—":(delta>0?"+":delta<0?"−":"")+vnd(Math.abs(delta)),mobileInfo=' <span class="block text-[10px] font-sans font-normal text-muted sm:hidden">TC '+vnd(ref)+' · KL '+fVol(vol)+'</span>';
+    return'<tr tabindex="0" role="button" data-pick="'+esc(s.t)+'" class="cursor-pointer hover:bg-paper/70"><td class="py-2.5 pr-2 sm:pr-3"><span class="flex items-center gap-1.5"><b class="font-mono text-sm">'+esc(s.t)+'</b>'+exTag(s)+'</span><span class="mt-0.5 block max-w-[17rem] truncate text-[11px] text-muted">'+esc(s.name||"")+'</span></td><td class="py-2.5 text-right font-mono font-semibold '+chgCl(pct)+'">'+vnd(price)+mobileInfo+'<span class="mt-0.5 block text-[10px] font-sans font-normal text-muted">'+src+'</span></td><td class="hidden py-2.5 text-right font-mono text-muted sm:table-cell">'+vnd(ref)+'</td><td class="hidden py-2.5 text-right font-mono '+chgCl(pct)+' sm:table-cell">'+deltaText+'</td><td class="py-2.5 text-right">'+chgChip(pct)+'</td><td class="hidden py-2.5 text-right font-mono sm:table-cell">'+fVol(vol)+'</td></tr>';}).join(''):'<tr><td colspan="6" class="py-8 text-center text-sm text-muted">Không tìm thấy mã phù hợp.</td></tr>';
   if(pagesEl)pagesEl.innerHTML='<button type="button" data-board-page="-1" '+(BOARD.page===0?'disabled':'')+' class="'+BTN+' px-3 py-1.5 text-xs disabled:opacity-40">← Trước</button><span class="text-xs text-muted">'+(all.length?start+1:0)+'–'+Math.min(start+rows.length,all.length)+' / '+all.length.toLocaleString("vi-VN")+'</span><button type="button" data-board-page="1" '+(BOARD.page>=pages-1?'disabled':'')+' class="'+BTN+' px-3 py-1.5 text-xs disabled:opacity-40">Tiếp →</button>';
 }
 function deferHomeMarketData(){
   if(HOME_MARKET_STARTED||D.step!==0||document.hidden||BOARD.busy)return;HOME_MARKET_STARTED=true;
-  setTimeout(()=>{if(D.step!==0||document.hidden||BOARD.busy){HOME_MARKET_STARTED=false;return;}loadVnIndex(false);refreshHeat(true);loadHeatmap(false);loadMovers(false);},250);
+  setTimeout(()=>{if(D.step!==0||document.hidden||BOARD.busy){HOME_MARKET_STARTED=false;return;}loadVnIndex(false);refreshHeat(false);loadHeatmap(false);loadMovers(false);},250);
 }
 async function loadBoardQuotes(force){
   if(D.step!==0||!wk()||!STOCKS.length||(!force&&Date.now()<BOARD_SCROLL_UNTIL))return;
@@ -1496,7 +1497,7 @@ async function loadBoardQuotes(force){
   if(BOARD.busy&&BOARD.activeKey===key&&!force)return;
   if(BOARD.busy){if(BOARD.controller)BOARD.controller.abort();BOARD.seq++;BOARD.busy=false;BOARD.controller=null;BOARD.activeKey="";}
   if(!key){renderBoardBody();return;}
-  const now=Date.now(),targets=rows.filter(s=>force||!LIVE[s.t]||!Number.isFinite(Date.parse(LIVE[s.t].at))||now-Date.parse(LIVE[s.t].at)>=15000).map(s=>s.t);
+  const now=Date.now(),minAge=marketOpen()?20000:60000,targets=rows.filter(s=>force||!LIVE[s.t]||!Number.isFinite(Date.parse(LIVE[s.t].at))||now-Date.parse(LIVE[s.t].at)>=minAge).map(s=>s.t);
   if(!targets.length){BOARD.err="";renderBoardBody();deferHomeMarketData();return;}
   const controller=new AbortController(),token=++BOARD.seq;BOARD.controller=controller;BOARD.activeKey=key;BOARD.busy=true;BOARD.err="";BOARD.progress=0;BOARD.total=targets.length;renderBoardWhenIdle();
   const batches=[];for(let i=0;i<targets.length;i+=5)batches.push(targets.slice(i,i+5));
@@ -1506,7 +1507,7 @@ async function loadBoardQuotes(force){
       while(next<batches.length){const batch=batches[next++];
         try{
           const j=await wkGet("/quote?symbols="+batch.join(","),15000,controller.signal);if(token!==BOARD.seq)return;
-          const at=j.at||new Date().toISOString();(j.quotes||[]).forEach(q=>{if(q&&UNIVERSE[q.t]&&Number.isFinite(q.price)&&q.price>0){LIVE[q.t]={price:q.price,ref:q.ref,changePct:q.changePct,at};const s=SMAP.get(q.t);if(s){s.price=q.price;if(q.changePct!=null)s.changePct=q.changePct;s.live=true;s.liveAt=at;}}});
+          const at=j.at||new Date().toISOString();(j.quotes||[]).forEach(q=>{if(q&&UNIVERSE[q.t]&&Number.isFinite(q.price)&&q.price>0){LIVE[q.t]={price:q.price,ref:q.ref,change:Number.isFinite(q.change)?q.change:null,changePct:q.changePct,vol:Number.isFinite(q.vol)?q.vol:null,at};const s=SMAP.get(q.t);if(s){s.price=q.price;if(q.changePct!=null)s.changePct=q.changePct;s.live=true;s.liveAt=at;}}});
         }catch(e){if(token!==BOARD.seq)return;failed+=batch.length;}
         BOARD.progress+=batch.length;renderBoardWhenIdle();
       }
@@ -1571,6 +1572,8 @@ function viewHome(){
 const MV={ex:"HOSE",dir:"up",d:{},at:{},busy:false,err:""};
 const vnNow=()=>new Date(Date.now()+7*36e5);
 function marketOpen(){const t=vnNow(),dow=t.getUTCDay(),m=t.getUTCHours()*60+t.getUTCMinutes();return dow>=1&&dow<=5&&((m>=9*60&&m<=11*60+30)||(m>=13*60&&m<=14*60+45));}
+let BOARD_POLL_TIMER=0;
+function scheduleMarketPolling(){clearTimeout(BOARD_POLL_TIMER);const delay=document.hidden?60000:(marketOpen()?20000:60000);BOARD_POLL_TIMER=setTimeout(()=>{if(!document.hidden){if(D.step===0)loadBoardQuotes(false);else refreshLive();}scheduleMarketPolling();},delay);}
 function moversHtml(){
   const d=MV.d[MV.ex],rows=d?(MV.dir==="up"?d.up:d.down):[],st=d&&d.stats;
   const pill=(act,attr,val,label)=>'<button type="button" '+attr+'="'+val+'" aria-pressed="'+act+'" class="h-8 shrink-0 rounded-md px-3 text-sm '+(act?'bg-ink text-paper':'bg-paper text-muted hover:bg-line')+'">'+label+'</button>';
@@ -2336,7 +2339,7 @@ let rz;window.addEventListener("resize",()=>{clearTimeout(rz);rz=setTimeout(()=>
   await loadFiles();rebuild();loadRecentStocks();
   if(D.sel&&!SMAP.has(D.sel))D.sel=null;D.step=0;
   renderAll();hideSplash();playEnter($("view"));hmLoadCache();paintHeat();if(D.step>1&&D.sel)await selectStock(D.sel,false);
-  setInterval(()=>{if(!document.hidden){if(D.step===0)loadBoardQuotes(false);else refreshLive();}},20000);
+  scheduleMarketPolling();
   setInterval(()=>{refreshHeat();if(D.step===0)loadHeatmap();},5000);
   setInterval(()=>{if(D.step!==0&&!document.hidden)profFill();},30000);
   document.addEventListener("visibilitychange",()=>{if(!document.hidden){if(D.step===0){loadBoardQuotes(true);loadVnIndex(true);}else{refreshHeat(true);loadHeatmap();}}});
