@@ -180,6 +180,58 @@ body footer{border-top-color:rgba(28,25,22,.07)}
   .market-board .market-strip,.market-board .rscroll{overscroll-behavior-x:contain}
   .market-board p.border-t{font-size:9px;line-height:1.35}
 }
+
+/* Bố cục bảng điện mobile theo video tham chiếu. */
+@media (max-width:520px){
+  body:has(.market-board){background:#141517!important;color:#f2f3f4!important}
+  body:has(.market-board) header.sticky{background:#202124!important;color:#f2f3f4!important;border-color:#383a3e!important}
+  body:has(.market-board) #tabbar{background:rgba(32,33,36,.98)!important;border-color:#383a3e!important}
+  body:has(.market-board) #tabbar button{color:#a5a7ab}
+  body:has(.market-board) #tabbar button[aria-current=page]{background:rgba(255,89,100,.12);color:#ff5964}
+  body:has(.market-board) #tabbar button[aria-current=page] svg{transform:translateY(-1px) scale(1.08)}
+  body:has(.market-board) footer{background:#141517;color:#a5a7ab;border-color:#383a3e}
+  .market-board{width:calc(100% + 2rem);max-width:none;margin-left:-1rem;margin-right:-1rem;border:0!important;border-radius:0!important;box-shadow:none!important}
+  .market-board .board-head{padding:8px 12px 0!important}
+  .market-board .board-kicker{display:none}
+  .market-board #boardTitle{margin-top:0!important;font-size:1rem!important;line-height:1.25!important}
+  .market-board [data-board-refresh]{padding:5px 9px!important;border-radius:8px!important;background:#2b2c30!important;border-color:#45474b!important;color:#d2d3d5!important}
+  .market-board #boardStats{margin-top:8px!important}
+  .market-board .market-strip{gap:6px!important}
+  .market-board .market-chip{min-width:94px;padding:6px 8px!important;border-radius:7px!important}
+  .market-board .board-tabs{margin-top:7px!important;padding-left:8px!important;padding-right:8px!important}
+  .market-board .rscroll[role=group][aria-label="Chọn danh sách cổ phiếu"]{gap:14px!important}
+  .market-board .market-tab{padding:9px 3px!important;font-size:12px!important}
+  .market-board .board-toolbar{padding:8px 12px 0!important;gap:8px!important}
+  .market-board #boardSearch{min-height:36px;padding:7px 10px!important;border-radius:8px!important;font-size:12px!important}
+  .market-board #boardCount{font-size:10px!important}
+  .market-board .board-recent{max-height:34px;padding:4px 12px 0!important;overflow-x:auto;overflow-y:hidden;white-space:nowrap}
+  .market-board #recentStocks>p{display:none}
+  .market-board #recentStocks>div{display:flex;flex-wrap:nowrap;width:max-content;min-width:100%;gap:6px}
+  .market-board #recentStocks span,.market-board #recentStocks button{flex:none;font-size:10px!important}
+  .market-board #recentStocks button{padding:3px 8px!important}
+  .market-board .board-meta{padding:5px 12px 7px!important;font-size:9px;line-height:1.25}
+  .market-board .board-table-scroll{overflow-x:hidden;border-top:1px solid #393b40}
+  .market-board table{width:100%;min-width:100%!important;table-layout:fixed}
+  .market-board thead th:nth-child(1),.market-board tbody td:nth-child(1){width:36%}
+  .market-board thead th:nth-child(2),.market-board tbody td:nth-child(2){display:none}
+  .market-board thead th:nth-child(3),.market-board tbody td:nth-child(3){width:20%}
+  .market-board thead th:nth-child(4),.market-board tbody td:nth-child(4){width:21%}
+  .market-board thead th:nth-child(5),.market-board tbody td:nth-child(5){width:23%}
+  .market-board thead th{top:calc(3rem + env(safe-area-inset-top,0px));padding:8px 3px!important;font-size:10px!important;white-space:nowrap}
+  .market-board tbody tr{height:42px}
+  .market-board tbody td{padding:5px 3px!important}
+  .market-board tbody td:first-child{padding-left:12px!important}
+  .market-board tbody td:last-child{padding-right:10px!important}
+  .market-board tbody td:first-child>div{gap:4px!important}
+  .market-board tbody td:first-child>div>span:first-child{min-width:2.6rem!important}
+  .market-board tbody td:first-child b{font-size:12px!important}
+  .market-board tbody td:first-child>div>span:nth-child(2) svg,.market-board tbody td:first-child>div>span:nth-child(2)>span{width:34px!important;height:16px!important}
+  .market-board .board-source,.market-board .board-change-pct{display:none!important}
+  .market-board tbody td:nth-child(3){font-size:14px!important}
+  .market-board tbody td:nth-child(4){font-size:13px!important}
+  .market-board tbody td:nth-child(5){font-size:11px!important}
+  .market-board p.border-t{padding:8px 12px!important;font-size:9px!important}
+}
 </style>
 </head>
 <body>
@@ -1504,13 +1556,13 @@ function refreshHomeWidgetsWhenIdle(){if(Date.now()<BOARD_SCROLL_UNTIL){BOARD_PE
 window.addEventListener("scroll",()=>{BOARD_SCROLL_UNTIL=Date.now()+700;if(BOARD_PENDING_RENDER||BOARD_PENDING_WIDGETS)flushBoardIdleUpdates();},{passive:true});
 function boardHtml(){
   const labels=[["WATCH","Cá nhân"],["HOSE","HOSE"],["HNX","HNX"],["UPCOM","UPCoM"],["ALL","Tất cả"]];
-  return'<section id="boardCard" class="market-board overflow-hidden" aria-labelledby="boardTitle"><div class="px-3 pt-3 sm:px-4"><div class="flex items-center justify-between gap-2"><div><p class="text-[10px] font-bold uppercase tracking-[.16em] text-muted">SÀNG · THỊ TRƯỜNG VIỆT NAM</p><h1 id="boardTitle" class="mt-1 text-xl font-bold">Bảng điện</h1></div><button type="button" data-board-refresh class="rounded-lg border border-line bg-paper px-3 py-2 text-xs text-muted" aria-label="Cập nhật giá">'+(BOARD.busy?'Đang tải…':'↻ Giá')+'</button></div>'+
+  return'<section id="boardCard" class="market-board overflow-hidden" aria-labelledby="boardTitle"><div class="board-head px-3 pt-3 sm:px-4"><div class="flex items-center justify-between gap-2"><div><p class="board-kicker text-[10px] font-bold uppercase tracking-[.16em] text-muted">SÀNG · THỊ TRƯỜNG VIỆT NAM</p><h1 id="boardTitle" class="mt-1 text-xl font-bold">Bảng điện</h1></div><button type="button" data-board-refresh class="rounded-lg border border-line bg-paper px-3 py-2 text-xs text-muted" aria-label="Cập nhật giá">'+(BOARD.busy?'Đang tải…':'↻ Giá')+'</button></div>'+
     '<div id="boardStats" class="mt-3">'+boardStatsHtml()+'</div></div>'+
-    '<div class="mt-3 border-b border-line px-3 sm:px-4"><div class="rscroll flex gap-5 overflow-x-auto" role="group" aria-label="Chọn danh sách cổ phiếu">'+labels.map(([k,l])=>'<button type="button" data-board-ex="'+k+'" aria-pressed="'+(BOARD.ex===k)+'" class="market-tab shrink-0 px-1 py-3 text-sm '+(BOARD.ex===k?'font-bold':'')+'">'+l+'</button>').join('')+'</div></div>'+
-    '<div class="flex items-center gap-2 px-3 pt-3 sm:px-4"><label class="sr-only" for="boardSearch">Tìm mã chứng khoán</label><input id="boardSearch" type="search" autocomplete="off" placeholder="⌕  Tìm mã cổ phiếu" value="'+esc(BOARD.query)+'" class="min-w-0 flex-1 border px-3 py-2.5 text-sm"/><span id="boardCount" class="shrink-0 text-[11px] text-muted"></span></div>'+
-    '<div id="recentStocks" class="px-3 pt-2 sm:px-4">'+recentStocksHtml()+'</div>'+
-    '<div class="flex items-center justify-between gap-2 px-3 pb-2 pt-2 sm:px-4"><span id="boardStatus" class="min-w-0 text-[10px] text-muted"></span><span class="text-[10px] text-muted">Đơn vị giá: nghìn đồng</span></div>'+
-    '<div class="overflow-x-auto"><table class="w-full min-w-[410px] text-sm"><thead class="text-[11px]"><tr><th scope="col" class="py-2 pl-3 text-left font-medium sm:pl-4">Mã / xu hướng</th><th scope="col" class="py-2 text-center font-medium">TC</th><th scope="col" class="py-2 text-right font-medium">Giá</th><th scope="col" class="py-2 text-right font-medium">+/−</th><th scope="col" class="py-2 pr-3 text-right font-medium sm:pr-4">T.KL</th></tr></thead><tbody id="boardRows"></tbody></table></div>'+
+    '<div class="board-tabs mt-3 border-b border-line px-3 sm:px-4"><div class="rscroll flex gap-5 overflow-x-auto" role="group" aria-label="Chọn danh sách cổ phiếu">'+labels.map(([k,l])=>'<button type="button" data-board-ex="'+k+'" aria-pressed="'+(BOARD.ex===k)+'" class="market-tab shrink-0 px-1 py-3 text-sm '+(BOARD.ex===k?'font-bold':'')+'">'+l+'</button>').join('')+'</div></div>'+
+    '<div class="board-toolbar flex items-center gap-2 px-3 pt-3 sm:px-4"><label class="sr-only" for="boardSearch">Tìm mã chứng khoán</label><input id="boardSearch" type="search" autocomplete="off" placeholder="⌕  Tìm mã cổ phiếu" value="'+esc(BOARD.query)+'" class="min-w-0 flex-1 border px-3 py-2.5 text-sm"/><span id="boardCount" class="shrink-0 text-[11px] text-muted"></span></div>'+
+    '<div id="recentStocks" class="board-recent px-3 pt-2 sm:px-4">'+recentStocksHtml()+'</div>'+
+    '<div class="board-meta flex items-center justify-between gap-2 px-3 pb-2 pt-2 sm:px-4"><span id="boardStatus" class="min-w-0 text-[10px] text-muted"></span><span class="text-[10px] text-muted">Đơn vị giá: nghìn đồng</span></div>'+
+    '<div class="board-table-scroll overflow-x-auto"><table class="board-table w-full min-w-[410px] text-sm"><thead class="text-[11px]"><tr><th scope="col" class="py-2 pl-3 text-left font-medium sm:pl-4">Mã</th><th scope="col" class="py-2 text-center font-medium">TC</th><th scope="col" class="py-2 text-right font-medium">Giá</th><th scope="col" class="py-2 text-right font-medium">+/−</th><th scope="col" class="py-2 pr-3 text-right font-medium sm:pr-4">T.KL</th></tr></thead><tbody id="boardRows"></tbody></table></div>'+
     '<div id="boardPages" class="px-3 py-3 text-center sm:px-4"></div><p class="border-t border-line px-3 py-2.5 text-[10px] leading-snug text-muted sm:px-4">Quote VPS tham khảo qua Worker, làm mới khoảng 20 giây trong khung giờ thường lệ, 60 giây ngoài giờ. Thời gian hiện là lúc Worker phản hồi, không phải dấu thời gian khớp từ sở; giá có thể trễ. Không có sổ lệnh mua/bán. Sparkline là nến ngày lịch sử, không phải đồ thị khớp realtime.</p></section>';
 }
 function renderBoard(){
@@ -1525,7 +1577,7 @@ function renderBoardBody(){
   const refresh=document.querySelector("[data-board-refresh]");if(refresh){refresh.textContent=BOARD.busy?"Đang tải…":"↻ Giá";refresh.setAttribute("aria-busy",BOARD.busy?"true":"false");}
   body.innerHTML=rows.length?rows.map(s=>{const q=LIVE[s.t],cached=q&&Number.isFinite(q.price)&&q.price>0,hist=s.bars||[],price=cached?q.price:s.price,pct=cached&&Number.isFinite(q.changePct)?q.changePct:s.changePct,ref=cached?q.ref:(hist.length>1?hist[hist.length-2].close:null),delta=cached&&Number.isFinite(q.change)?q.change:(ref!=null&&price>0?price-ref:null),vol=cached&&Number.isFinite(q.vol)?q.vol:s.lastVolume,src=cached?boardQuoteSource(q):(s.asof?"Nến ngày "+dmy(s.asof):"Đang tải quote");
     const tone=pct==null?"text-muted":pct>.005?"text-up":pct<-.005?"text-down":"text-muted",deltaText=delta==null?"—":(delta>0?"+":delta<0?"−":"")+nv(Math.abs(delta)/1000,2),priceText=price>0?nv(price/1000,2):"—";
-    return'<tr tabindex="0" role="button" data-pick="'+esc(s.t)+'" class="cursor-pointer"><td class="py-2.5 pl-3 sm:pl-4"><div class="flex items-center gap-2"><span class="min-w-[3.3rem]"><b class="font-mono text-sm '+tone+'">'+esc(s.t)+'</b>'+exTag(s)+'</span><span title="Nến ngày lịch sử, không phải đồ thị realtime">'+spark(s,30,true)+'</span></div><span class="mt-0.5 block text-[9px] text-muted">'+src+'</span></td><td class="px-1 py-2.5 text-center font-mono text-xs text-muted">'+(ref!=null?nv(ref/1000,2):"—")+'</td><td class="py-2.5 text-right font-mono text-base font-semibold '+tone+'">'+priceText+'</td><td class="py-2.5 text-right font-mono text-sm '+tone+'">'+deltaText+'<span class="block text-[10px]">'+(pct==null?"—":signedPct(pct,1))+'</span></td><td class="py-2.5 pr-3 text-right font-mono text-sm text-white sm:pr-4">'+boardVol(vol)+'</td></tr>';}).join(''):'<tr><td colspan="5" class="py-8 text-center text-sm text-muted">'+(BOARD.ex==="WATCH"&&!D.watch.length?'Chưa có mã cá nhân. Thêm mã vào Theo dõi để xem tại đây.':'Không tìm thấy mã phù hợp.')+'</td></tr>';
+    return'<tr tabindex="0" role="button" data-pick="'+esc(s.t)+'" class="cursor-pointer"><td class="py-2.5 pl-3 sm:pl-4"><div class="flex items-center gap-2"><span class="min-w-[3.3rem]"><b class="font-mono text-sm '+tone+'">'+esc(s.t)+'</b>'+exTag(s)+'</span><span title="Nến ngày lịch sử, không phải đồ thị realtime">'+spark(s,30,true)+'</span></div><span class="board-source mt-0.5 block text-[9px] text-muted">'+src+'</span></td><td class="px-1 py-2.5 text-center font-mono text-xs text-muted">'+(ref!=null?nv(ref/1000,2):"—")+'</td><td class="py-2.5 text-right font-mono text-base font-semibold '+tone+'">'+priceText+'</td><td class="py-2.5 text-right font-mono text-sm '+tone+'">'+deltaText+'<span class="board-change-pct block text-[10px]">'+(pct==null?"—":signedPct(pct,1))+'</span></td><td class="py-2.5 pr-3 text-right font-mono text-sm text-white sm:pr-4">'+boardVol(vol)+'</td></tr>';}).join(''):'<tr><td colspan="5" class="py-8 text-center text-sm text-muted">'+(BOARD.ex==="WATCH"&&!D.watch.length?'Chưa có mã cá nhân. Thêm mã vào Theo dõi để xem tại đây.':'Không tìm thấy mã phù hợp.')+'</td></tr>';
   if(pagesEl)pagesEl.innerHTML=limit<all.length?'<button type="button" data-board-more="1" class="rounded-lg border border-line px-4 py-2 text-xs text-muted">Xem thêm '+Math.min(BOARD.pageSize,all.length-limit)+' mã</button><p class="mt-2 text-[10px] text-muted">Đang xem '+limit.toLocaleString("vi-VN")+' / '+all.length.toLocaleString("vi-VN")+' mã</p>':'<p class="text-[10px] text-muted">Đang xem '+limit.toLocaleString("vi-VN")+' / '+all.length.toLocaleString("vi-VN")+' mã</p>';
 }
 function deferHomeMarketData(){
